@@ -1,0 +1,32 @@
+# --- Personal health data: NEVER commit ---------------------------------
+# Raw exports and anything derived from them stay local.
+data/raw/**
+data/processed/**
+data/manual_matches.csv
+# Keep the empty folders so the structure is visible on GitHub.
+!data/raw/whoop/
+!data/raw/concept2/
+!data/raw/whoop/.gitkeep
+!data/raw/concept2/.gitkeep
+!data/processed/.gitkeep
+
+# DuckDB files anywhere (could contain real data)
+*.duckdb
+*.duckdb.wal
+
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+.ruff_cache/
+
+# --- OS / editor ---------------------------------------------------------
+.DS_Store
+.vscode/
+.idea/
+
+# Synthetic demo: raw sample CSVs ARE committed, generated outputs are not.
+data/sample/processed/
+data/session_type_overrides.csv
