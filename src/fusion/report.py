@@ -3,9 +3,10 @@
 Sample data -> reports/erg_fusion_report.html   (public demo, committed)
 Real data   -> data/processed/erg_fusion_report.html   (private, git-ignored)
 
-Sections: KPI row, EF trend, strain vs work, pace vs HR by recovery, EF by
-recovery band, decoupling (summary + per-piece detail), session table,
-"What WHOOP can't see", limitations. Every chart degrades to a short
+Sections: "Start here" guide, KPI row, "What WHOOP can't see", same effort / more output
+(the headline view), EF trend, strain vs work, pace vs HR by recovery, EF by
+recovery band, decoupling (summary + per-piece detail), session table, the closer,
+limitations. Every chart degrades to a short
 "not enough data yet" note instead of breaking when data is missing.
 
 Design: WHOOP-inspired dark theme (no WHOOP logos, fonts or icons).
@@ -41,6 +42,8 @@ TYPE_ORDER = ["steady", "intervals", "test"]                   # 'other' is neve
 BANDS = {"green": ("#0aac23", "circle"), "yellow": ("#fbb315", "diamond"), "red": ("#dc3c3d", "triangle-down")}
 DECOUPLING_THRESHOLD = 5.0
 PLOT_CONFIG = {"displayModeBar": False, "responsive": True}
+EARLIER_COLOR = "#8b919b"                                      # neutral grey: "before"
+SAME_EFFORT_SQL = REPO_ROOT / "sql" / "analysis" / "08_same_effort_more_output.sql"
 
 
 # ---- small helpers -------------------------------------------------------------
@@ -99,7 +102,9 @@ def load(con: duckdb.DuckDBPyConnection) -> dict[str, pd.DataFrame]:
         WHERE m.decoupling_note = 'ok' AND NOT s.is_rest_stroke AND s.watts IS NOT NULL AND s.c2_hr IS NOT NULL
         ORDER BY s.concept2_id, s.session_elapsed_s
     """).df()
-    return {"sessions": sessions, "fused": fused, "strokes": strokes}
+    # The headline comparison lives in SQL (one source of truth); the report just draws it.
+    same_effort = con.execute(SAME_EFFORT_SQL.read_text()).df()
+    return {"sessions": sessions, "fused": fused, "strokes": strokes, "same_effort": same_effort}
 
 
 def first_vs_latest(values: pd.Series, k: int = 3) -> tuple[float, float] | None:
@@ -110,8 +115,29 @@ def first_vs_latest(values: pd.Series, k: int = 3) -> tuple[float, float] | None
     return v.head(k).mean(), v.tail(k).mean()
 
 
+def same_effort_summary(se: pd.DataFrame) -> dict | None:
+    """Pool the effort bands into one headline: watts change at matched heart rate.
+
+    Each band's % change is weighted by how many sessions it holds, so a band
+    with 17 sessions counts more than one with 4. None when no band qualifies.
+    """
+    if se.empty:
+        return None
+    n = se["n_earlier"] + se["n_recent"]
+    return {
+        "pct": float((se["pct_change"] * n).sum() / n.sum()),
+        "watts": float((se["watts_change"] * n).sum() / n.sum()),
+        "n_sessions": int(n.sum()),
+        "n_bands": len(se),
+        "hr_gap": float((se["hr_recent"] - se["hr_earlier"]).abs().max()),
+        "thin": bool(se["thin"].any()),
+        "first_day": se["first_day"].iloc[0],
+        "midpoint": se["midpoint"].iloc[0],
+    }
+
+
 # ---- KPI row -----------------------------------------------------------------------
-def kpi_tiles(sessions: pd.DataFrame, fused: pd.DataFrame) -> str:
+def kpi_tiles(sessions: pd.DataFrame, fused: pd.DataFrame, se: pd.DataFrame) -> str:
     tiles = []
     n_matched = int(sessions["matched"].sum())
     tiles.append(("Sessions analyzed", f"{len(sessions)}", f"{n_matched} matched to WHOOP"))
@@ -128,6 +154,13 @@ def kpi_tiles(sessions: pd.DataFrame, fused: pd.DataFrame) -> str:
     else:
         tiles.append(("Steady efficiency (W/bpm)", "–", "needs 2+ steady sessions matched to WHOOP"))
 
+    summ = same_effort_summary(se)
+    if summ:
+        tiles.append(("Same effort, more output", f"{summ['pct']:+.1f}%",
+                      f"{summ['watts']:+.0f} W at the same heart rate" + (" · thin data" if summ["thin"] else "")))
+    else:
+        tiles.append(("Same effort, more output", "–", "needs steady sessions at similar HR, early and recent"))
+
     for dist, label in [(500, "Best 500m"), (2000, "Best 2k")]:
         tests = sessions[(sessions["session_type"] == "test") & (sessions["n_reps"] == 1) & (sessions["rep_distance_m"] == dist)]
         if tests.empty:
@@ -143,6 +176,53 @@ def kpi_tiles(sessions: pd.DataFrame, fused: pd.DataFrame) -> str:
 
 
 # ---- charts -----------------------------------------------------------------------------
+def fig_same_effort(fused: pd.DataFrame, se: pd.DataFrame) -> go.Figure | None:
+    """The plateau test: one panel per heart-rate band, every steady session as a dot.
+
+    Grey line = average watts in the earlier half of the block, blue = the recent half.
+    Same heart rate in both, so the gap between the lines is fitness, not effort.
+    The bands and averages come from sql/analysis/08; Python only places the dots.
+    """
+    if se.empty:
+        return None
+    steady = fused[(fused["session_type"] == "steady") & fused["ef"].notna()].copy()
+    steady["hr_band_lo"] = (np.floor(steady["whoop_avg_hr"] / 5) * 5).astype(int)
+    mid = pd.Timestamp(se["midpoint"].iloc[0])
+    x0, x1 = pd.Timestamp(steady["session_date_local"].min()), pd.Timestamp(steady["session_date_local"].max())
+    titles = [f"{r.hr_band_lo}–{r.hr_band_hi} bpm · avg HR {r.hr_earlier:.0f} → {r.hr_recent:.0f}"
+              + (" · thin data" if r.thin else "") for r in se.itertuples()]
+    fig = make_subplots(rows=len(se), cols=1, shared_xaxes=True, vertical_spacing=0.12, subplot_titles=titles)
+    for i, r in enumerate(se.itertuples(), start=1):
+        d = steady[steady["hr_band_lo"] == r.hr_band_lo]
+        early = pd.to_datetime(d["session_date_local"]) < mid
+        for mask, color, name, n in [(early, EARLIER_COLOR, "earlier", r.n_earlier), (~early, TYPE_COLORS["steady"], "recent", r.n_recent)]:
+            dd = d[mask]
+            fig.add_trace(go.Scatter(
+                x=dd["session_date_local"], y=dd["avg_watts"], mode="markers", name=name,
+                legendgroup=name, showlegend=(i == 1),
+                marker=dict(size=9, color=color, line=dict(width=2, color=SURFACE)),
+                customdata=np.stack([dd["description"], dd["whoop_avg_hr"]], axis=-1),
+                hovertemplate="%{x|%-d %b %Y} · %{customdata[0]}<br><b>%{y:.0f} W</b> at %{customdata[1]} bpm<extra></extra>"),
+                row=i, col=1)
+        # the two averages as flat lines across their half of the block
+        for (a, b), y, color, name, n in [((x0, mid), r.watts_earlier, EARLIER_COLOR, "earlier", r.n_earlier),
+                                          ((mid, x1), r.watts_recent, TYPE_COLORS["steady"], "recent", r.n_recent)]:
+            fig.add_trace(go.Scatter(
+                x=[a, b], y=[y, y], mode="lines", name=f"{name} average", legendgroup=name, showlegend=False,
+                line=dict(width=2, color=color, dash="dot" if name == "earlier" else "solid"),
+                hovertemplate=f"{name} average {y:.0f} W (n={n})<extra></extra>"), row=i, col=1)
+        fig.add_annotation(x=mid, y=r.watts_recent, text=f"<b>{r.watts_change:+.0f} W ({r.pct_change:+.1f}%)</b>",
+                           xanchor="left", yanchor="bottom", yshift=4, xshift=4, showarrow=False,
+                           font=dict(color=INK, size=13), row=i, col=1)
+        fig.update_yaxes(title_text="avg watts", row=i, col=1)
+    for a in fig.layout.annotations:
+        if a.text and "bpm" in a.text:   # panel titles: primary ink, left-aligned
+            a.update(font=dict(color=INK, size=13), x=0, xanchor="left")
+    style(fig, height=250 * len(se) + 70)
+    fig.update_layout(legend=dict(x=1, xanchor="right"))   # keep the legend clear of the left-aligned panel titles
+    return fig
+
+
 def fig_ef_trend(fused: pd.DataFrame) -> go.Figure | None:
     """EF over time, one panel per session type (EF is only comparable within a type)."""
     data = fused[fused["ef"].notna() & fused["session_type"].isin(TYPE_ORDER)]
@@ -337,9 +417,17 @@ def session_table(sessions: pd.DataFrame, fused: pd.DataFrame) -> str:
 
 
 # ---- narrative -------------------------------------------------------------------------
-def whoop_cant_see(sessions: pd.DataFrame, fused: pd.DataFrame) -> list[str]:
+def whoop_cant_see(sessions: pd.DataFrame, fused: pd.DataFrame, se: pd.DataFrame) -> list[str]:
     """Plain-English findings that need BOTH data sources. Each states its n."""
     out = []
+    summ = same_effort_summary(se)
+    if summ:
+        out.append(
+            f"<b>You haven't plateaued.</b> At the same heart rate, recent steady pieces average {summ['watts']:+.0f} W "
+            f"({summ['pct']:+.1f}%) compared with the first half of the block ({summ['n_sessions']} sessions across "
+            f"{summ['n_bands']} heart-rate band{'s' if summ['n_bands'] > 1 else ''}; average HR within each band moved "
+            f"{summ['hr_gap']:.1f} bpm at most). WHOOP sees the same heart rate. Only the erg "
+            f"shows that the same effort now produces more power." + (" <i>Some bands are thin (under 3 sessions in a half).</i>" if summ["thin"] else ""))
     steady = fused[(fused["session_type"] == "steady") & fused["ef"].notna()].sort_values("start_utc")
     if len(steady) >= 2:
         k = 3 if len(steady) >= 6 else 1
@@ -349,8 +437,8 @@ def whoop_cant_see(sessions: pd.DataFrame, fused: pd.DataFrame) -> list[str]:
         out.append(
             f"<b>More output per heartbeat.</b> In steady pieces, average heart rate went from {hr0:.0f} to {hr1:.0f} bpm, "
             f"while power went from {w0:.0f} to {w1:.0f} W. That's an efficiency change of {100 * (ef1 / ef0 - 1):+.1f}% "
-            f"({'first 3 vs latest 3' if k == 3 else 'first vs latest'} of {len(steady)} sessions). WHOOP sees a similar "
-            f"heart rate and strain. Only the erg shows that the same heartbeat now buys more watts."
+            f"({'first 3 vs latest 3' if k == 3 else 'first vs latest'} of {len(steady)} sessions). WHOOP sees the "
+            f"heart rate. Only the erg shows how much power each heartbeat bought."
             + (" <i>Early days: fewer than 6 sessions, so this isn't a trend yet.</i>" if len(steady) < 6 else ""))
     else:
         out.append("<b>Efficiency trend:</b> needs at least 2 steady sessions matched to WHOOP. Not enough data yet.")
@@ -479,7 +567,7 @@ html {{ scroll-behavior: smooth; }} section[id] {{ scroll-margin-top: 16px; }}
     position: relative; font-size: 14px; color: {INK2}; }}
 .starter li::before {{ content: counter(step); position: absolute; left: 14px; top: 12px; width: 22px; height: 22px; border-radius: 50%;
     background: #338ced; color: {PAGE}; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }}
-.starter li b {{ color: {INK}; }}
+.starter li b, .starter > p b {{ color: {INK}; }}
 .starter .path {{ margin: 14px 0 0; font-size: 14px; color: {INK2}; }}
 .starter .path a {{ color: {INK}; text-decoration: none; border-bottom: 1px solid #338ced; white-space: nowrap; }}
 .starter .path a:hover, .starter .path a:focus-visible {{ color: #338ced; }}
@@ -507,6 +595,10 @@ monitor left running). "Matched to WHOOP" is how many could be linked to a WHOOP
 <li><b>Steady efficiency</b>: power per heartbeat on steady pieces (watts ÷ heart rate). The big number is the average of
 your latest 3 steady sessions; the small line compares it with your first 3. <b>Higher is better</b>: more power for the
 same heart rate means your aerobic fitness is improving.</li>
+<li><b>Same effort, more output</b>: the plateau test. Steady sessions are grouped by heart rate, and the number is how
+many more watts the recent ones produce than earlier ones <i>at the same heart rate</i>. It's usually smaller than the
+efficiency change, because it holds effort fixed instead of letting it creep up. That makes it the more conservative
+claim, and the one to trust.</li>
 <li><b>Best 500m / Best 2k</b>: your fastest flat-out test at that distance, with its pace per 500m and the date.
 "No test logged yet" just means there isn't one in the data.</li>
 </ul>""",
@@ -518,6 +610,23 @@ enough data to say it.</p>
 <li>WHOOP only knows what your body went through (heart rate, strain). Concept2 only knows what you produced (watts,
 meters). Each point here combines the two.</li>
 <li>Every finding says how many sessions it's based on. A finding from 3 sessions is a hint, not a conclusion.</li>
+</ul>""",
+
+    "same_effort": """
+<p><b>The plateau test.</b> Strain and recovery can look the same week after week, and that feels like a plateau. This
+chart checks whether the <b>same effort</b> is quietly producing <b>more power</b>.</p>
+<ul>
+<li><b>Effort</b> here is WHOOP's average heart rate for the piece. Sessions are grouped into 5-bpm bands (e.g. 140–144),
+so everything in one panel took roughly the same effort. Each panel title shows the average HR earlier vs recently, so
+you can check the effort really was the same.</li>
+<li><b>Each dot</b> is one steady session: up the side is its average watts from the erg. <b>Grey</b> dots are the first
+half of the training block, <b>blue</b> dots the second half.</li>
+<li><b>The two flat lines</b> are the average watts in each half (dotted grey = earlier, solid blue = recent). The label
+is the gap. <b>A blue line above the grey one means you're fitter</b>: same heartbeat, more watts.</li>
+<li><b>Why this matters:</b> you could work this out yourself by digging through two apps. This puts it in one picture.</li>
+<li><b>Careful:</b> heart rate stands in for how hard it felt, which isn't perfect (heat, caffeine and sleep move HR too).
+Steady pieces only, because interval averages include the rests. A band only shows up with 2+ sessions in each half;
+fewer than 3 is flagged "thin data". Averages only, no p-values.</li>
 </ul>""",
 
     "ef": """
@@ -614,8 +723,9 @@ def explainer(key: str) -> str:
 # short path through it for someone with two minutes.
 STARTER = """<section class="starter" aria-labelledby="start-here"><div class="eyebrow">Start here</div>
 <h2 id="start-here">New to this report? Here's how to read it</h2>
-<p>WHOOP tells you how hard a session was on your body. The erg tells you how much work you did. This page puts the two
-side by side, one session at a time, to show things neither app can show on its own.</p>
+<p>WHOOP tells you how hard a session was on your body. The erg tells you how much work you did. Put together, they answer
+the question every rower asks in a flat stretch of training: <b>have I plateaued, or is the same effort quietly
+producing more power?</b></p>
 <ol>
 <li><b>Start with the tiles.</b> The row of numbers just below is the headline: how many sessions, total meters,
 efficiency and best times.</li>
@@ -624,8 +734,8 @@ explanation of the chart and what good looks like.</li>
 <li><b>Hover the charts.</b> Point at any dot or line to see the exact numbers. Click a name in a chart's legend to hide
 or show it.</li>
 </ol>
-<p class="path">Only got two minutes? Read <a href="#cant-see">What WHOOP can't see</a> → <a href="#ef">Efficiency over
-time</a> → <a href="#why-me">Why this project, and why me</a>.</p>
+<p class="path">Only got two minutes? Read <a href="#cant-see">What WHOOP can't see</a> → <a href="#same_effort">Same effort, more
+output</a> → <a href="#why-me">Why this project, and why me</a>.</p>
 </section>"""
 
 
@@ -634,17 +744,18 @@ time</a> → <a href="#why-me">Why this project, and why me</a>.</p>
 # project, not the numbers, so it reads the same on the demo data and the real data.
 CLOSER = """<section id="why-me" class="closer-sec"><div class="eyebrow">The closer</div>
 <h2>Why this project, and why me</h2><div class="closer">
-<p class="lead">I row lightweight for UCF and wear a WHOOP every day. After every erg piece I'd look at two apps that each
-told me half the story, and neither could answer the question I actually cared about: <b>am I getting fitter, or just
-getting tired?</b> This project joins the two halves and answers it.</p>
+<p class="lead">I row lightweight for UCF and wear a WHOOP every day. Every rower hits weeks where strain and recovery look
+the same day after day, and it feels like a plateau. My idea: <b>show that rower the deeper
+story.</b> If the same effort is quietly producing more power, they're not stuck, they just can't see it yet. This
+project finds that proof automatically and puts it in one picture.</p>
 <div class="cols">
 <div><h3>The gap</h3><p>WHOOP measures the <b>cost</b> of a session: heart rate, strain, recovery. The erg measures the
-<b>output</b>: watts, pace, work. Cost without output can't tell a hard day from a good day. Put them together and you
-get efficiency, durability and how much a session really took out of you, none of which either source shows on its own.</p></div>
+<b>output</b>: watts, pace, work. Strain alone can't tell "stuck" from "same effort, more watts". You
+<i>could</i> line the two apps up by hand. Nobody does, so the progress stays invisible.</p></div>
 <div><h3>What I built</h3><p>A full pipeline, end to end. It parses messy real exports, matches workouts across time zones and
 daylight saving, then runs the metrics as SQL in DuckDB, checks them with tests and charts them in this report. It ends in a
-product spec for an <b>"Erg Mode"</b> feature, with an A/B test design and sample sizes, because analysis only matters if
-it changes the product.</p></div>
+product spec for <b>"Erg Mode"</b>, led by a <b>same effort, more output</b> card, with an A/B test design and sample
+sizes, because analysis only matters if it changes the product.</p></div>
 <div><h3>How I work</h3><p>I'd rather say "not enough data" than show a pretty number I can't defend. No p-values on a
 handful of sessions, every metric states its own limits, and every number traces back to a SQL file and a test. With
 health data, being careful is what earns members' trust.</p></div>
@@ -656,13 +767,17 @@ same care.</p>
 
 
 def build_html(data: dict[str, pd.DataFrame]) -> str:
-    s, f, st = data["sessions"], data["fused"], data["strokes"]
+    s, f, st, se = data["sessions"], data["fused"], data["strokes"], data["same_effort"]
     no_whoop = f"Not enough data yet: needs erg sessions matched to WHOOP workouts ({len(f)} so far)."
     span = f"{fmt_date(s['session_date_local'].min())} – {fmt_date(s['session_date_local'].max())}" if len(s) else ""
     banner = ('<div class="banner"><b>Demo data.</b> These charts use synthetic sessions modelled on a collegiate '
               'lightweight rower\'s training (generated by <code>synth.py</code>), so my real health data stays private. '
               'The pipeline, SQL and method are the same ones I run on my own UCF erg and WHOOP data.</div>') if IS_SAMPLE else ""
     sections = [
+        ("same_effort", "Same effort, more output", "The plateau test. Steady pieces grouped by heart rate, so each panel is "
+         "the same effort. If the recent (blue) average sits above the earlier (grey) one, the same heartbeat now buys more watts.",
+         to_div(fig_same_effort(f, se), "Not enough data yet: needs steady sessions at similar heart rates in both the earlier "
+                "and recent half of the block (2+ in each).")),
         ("ef", "Efficiency over time", "Watts per heartbeat (Concept2 watts ÷ WHOOP average HR). Only compared within a session "
          "type; the line is a 6-session rolling average once a type has 6+ sessions.",
          to_div(fig_ef_trend(f), no_whoop)),
@@ -682,7 +797,7 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
                   f'<div class="card" style="margin-top:12px">{to_div(fig_decoupling_detail(s, st), no_dec)}</div></section>')
     body = "".join(f'<section id="{k}"><h2>{h}</h2><p class="sub">{p}</p>{explainer(k)}<div class="card">{c}</div></section>'
                    for k, h, p, c in sections)
-    callout = "".join(f"<li>{x}</li>" for x in whoop_cant_see(s, f))
+    callout = "".join(f"<li>{x}</li>" for x in whoop_cant_see(s, f, se))
     limits = "".join(f"<li>{x}</li>" for x in limitations(s, f))
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -692,7 +807,7 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
 <h1>What the erg knows that WHOOP doesn't</h1>
 <p>Concept2 output (watts, pace, work) joined to WHOOP physiology (heart rate, strain, recovery, sleep).</p>{banner}</header>
 {STARTER}
-<div class="tiles">{kpi_tiles(s, f)}</div>{explainer("kpis")}
+<div class="tiles">{kpi_tiles(s, f, se)}</div>{explainer("kpis")}
 <section id="cant-see"><h2>What WHOOP can't see</h2>{explainer("cant_see")}<div class="callout"><ul>{callout}</ul></div></section>
 {body}{recovery}{decoupling}
 <section><h2>Every session</h2><p class="sub">Newest first. WHOOP columns are blank when the session wasn't matched, or when

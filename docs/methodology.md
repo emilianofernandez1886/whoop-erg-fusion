@@ -24,7 +24,7 @@ implement the same arithmetic, and `metrics.py` checks that they agree on every 
 | Matching | Time-window overlap with ±15 min tolerance, scored on overlap (50%), start gap (20%), duration similarity (15%) and WHOOP activity = rowing (15%). Minimum score 0.40. | WHOOP auto-detect start times drift. Details in `match.py`. |
 | HR attribution | WHOOP's HR/strain are attributed to an erg piece only if it makes up **≥ 80%** of the erg time inside that WHOOP workout (`hr_attributable`) | A warm-up + 2k inside one WHOOP workout produces one blended average HR that's correct for neither piece. |
 
-## 1. Efficiency Factor (EF), the headline metric
+## 1. Efficiency Factor (EF), the core metric
 
 **Formula:** `EF = average watts (Concept2) ÷ average heart rate (WHOOP)`, in watts per bpm.
 
@@ -43,7 +43,37 @@ the clearest sign of improving aerobic fitness, and something neither device sho
   It's flagged when a type has fewer than 6 sessions, because the two groups then overlap. The report adds
   a rolling 6-session average only once n ≥ 6.
 
-## 2. Work done (kJ)
+## 2. Same effort, more output (the plateau test)
+
+**Question:** when strain and recovery look flat for weeks, is the athlete actually stuck, or is the same effort quietly
+producing more power?
+
+**How it's computed** (`sql/analysis/08_same_effort_more_output.sql`):
+1. Take steady pieces with attributable WHOOP HR (the same sessions EF uses).
+2. Group them into **5-bpm bands of WHOOP average HR** (140–144, 145–149, ...). Inside a band the effort is roughly the
+   same, so a change in watts is a change in fitness, not in how hard the athlete tried.
+3. Split the block in half by date: **earlier** vs **recent**.
+4. Per band: average watts in each half, the change in W and %, and the average HR in each half as a check that effort
+   really was matched (on the synthetic data it moves ≤ 0.5 bpm).
+5. Headline: the bands' % changes pooled, weighted by sessions per band.
+
+**Why it matters:** this is the product idea in one number. EF (section 1) says the same thing as a ratio, but "at
+145 bpm you now hold 164 W instead of 152 W" is what a rower actually feels. A member could piece it together by hand
+from two apps; the point is that nobody does, so the progress stays invisible.
+
+**Caveats**
+- Heart rate stands in for perceived effort. This project deliberately doesn't use the WHOOP Journal, and HR is moved by
+  heat, caffeine, sleep and illness, so a band is "similar physiological load", not "felt identical".
+- Steady pieces only: interval averages include the rests, so their HR isn't comparable.
+- A band is shown only with **2+ sessions in each half**, and flagged *thin* under 3. Bands with too few sessions are
+  dropped, not padded. Means only, no p-values, no fitted trend.
+- Splitting at the midpoint date is a simple, explainable choice. It assumes the block is one continuous phase; a long
+  break or injury in the middle would muddy it.
+- Different piece lengths can sit in the same band (a 6k and a 12k at 145 bpm). That's intended (same effort), but a
+  shift towards longer pieces over the block could slightly lower watts at the same HR, so the estimate is conservative
+  rather than flattering.
+
+## 3. Work done (kJ)
 
 **Formula:** `work_kJ = average watts × work seconds ÷ 1000`. Rest time is excluded.
 
@@ -53,7 +83,7 @@ can't see.
 **Caveats:** Concept2 watts come from flywheel speed and are reliable. They're independent of drag factor
 by design, though drag factor changes how a given wattage feels.
 
-## 3. Strain per kJ
+## 4. Strain per kJ
 
 **Formula:** `strain_per_kJ = WHOOP activity strain ÷ work_kJ`. Only for `hr_attributable` sessions.
 
@@ -65,7 +95,7 @@ than going from 4 to 5, so strain per kJ falls as sessions get bigger even at co
 why it's never shown as a single number: `02_strain_vs_work.sql` and the report show **the curve**
 (strain against kJ, by session type). Only compare sessions of similar size and type.
 
-## 4. Aerobic decoupling (Pa:HR)
+## 5. Aerobic decoupling (Pa:HR)
 
 **Formula:** for a steady piece, split the working strokes into first and second halves (by time), then
 `decoupling % = (EF₁ − EF₂) ÷ EF₁ × 100`, where EF = mean watts ÷ mean HR within each half.
@@ -83,7 +113,7 @@ struggling to hold the effort. **Under 5%** is the usual threshold for good aero
 - Rest strokes (paddling between reps of e.g. a 2x6000m) are excluded.
 - A deliberate negative split (raising watts in the second half) lowers the number. Read it together with pacing.
 
-## 5. HR zone distribution vs. output
+## 6. HR zone distribution vs. output
 
 **What:** WHOOP's % of workout time in each HR zone (zones 1–5 = 50–60% … 90–100% of max HR), shown next to
 that session's watts and pace. `pct_zone3_plus` = share of time in zone 3 or above.
@@ -94,7 +124,7 @@ you over time.
 **Caveats:** zones depend on the max HR WHOOP has calibrated for you, and they cover the whole WHOOP workout
 window (rests included).
 
-## 6. Session classification
+## 7. Session classification
 
 One function, `classify_session()`, with rules applied in order:
 
@@ -117,7 +147,7 @@ arms-only watts aren't comparable to full-stroke rowing.
 left out of the efficiency-trend and strain-vs-work comparisons. Steady pieces aren't split into UT2/UT1 yet, because that needs a reliable max HR or
 lactate anchor.
 
-## 7. Recovery context
+## 8. Recovery context
 
 **What:** for steady pieces, EF grouped by that morning's WHOOP recovery band (green ≥ 67%, yellow 34–66%,
 red ≤ 33%), with n, mean and range per band. The report shows every individual point plus the band mean.
@@ -126,7 +156,7 @@ red ≤ 33%), with n, mean and range per band. The report shows every individual
 confounding: recovery tends to be lower after hard training blocks, which is often when fitness is
 changing too, so a band difference can partly be a time trend.
 
-## 8. Lift-day spillover
+## 9. Lift-day spillover
 
 **What:** steady-piece EF grouped by lifting context. Did a WHOOP lifting workout end earlier the same day,
 happen the day before, or neither? The difference is shown against no-lift days.

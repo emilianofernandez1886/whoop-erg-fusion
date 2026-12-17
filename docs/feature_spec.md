@@ -11,15 +11,37 @@
 
 ## TL;DR
 
-WHOOP measures what training **costs** (heart rate, strain, recovery) but not what it **produced**. On a rowing
-machine the output is measured precisely: watts, pace, meters, per stroke. **Erg Mode** pulls Concept2 Logbook results into
-WHOOP, links them to the matching WHOOP rowing activity, and adds three insight cards:
+Every rower hits weeks where the numbers stop moving. Strain looks the same, recovery looks the same, and it **feels like
+a plateau**. Often it isn't: the same effort is quietly producing more power. WHOOP can't show that, because it measures
+what training **costs** (heart rate, strain, recovery) but not what it **produced**. The erg measures exactly that: watts,
+pace and meters, stroke by stroke.
 
-1. **Efficiency trend**: watts per heartbeat over time, within a session type.
-2. **Strain vs. output**: how much strain each unit of real work costs.
-3. **Durability**: heart-rate drift at constant power, on steady pieces where per-stroke HR exists.
+**Erg Mode** pulls Concept2 Logbook results into WHOOP, links each one to the matching WHOOP rowing activity, and tells
+the deeper story behind the strain number:
 
-Bet: members who can see their fitness **improving**, not just their strain accumulating, engage and retain better.
+1. **Same effort, more output** (the hero card): at the same heart rate, how much more power do you produce than a few
+   months ago? *"At 145 bpm you're holding 164 W. In August that effort got you 152 W."*
+2. **Efficiency trend**: watts per heartbeat over time, within a session type.
+3. **Strain vs. output**: how much strain each unit of real work costs.
+4. **Durability**: heart-rate drift at constant power, on steady pieces where per-stroke HR exists.
+
+A member *could* work this out by exporting two apps and lining sessions up by hand. Nobody does, so the progress stays
+invisible. Erg Mode does it automatically and shows it in one picture.
+
+**Bet:** members who can see that they're still improving, in the weeks when strain and recovery look flat, stay
+motivated and stay subscribed.
+
+## The member moment
+
+*(Illustrative member, based on my own training.)*
+
+> *"I've been doing the same steady 6k three times a week for two months. My strain is always about the same, my
+> recovery's fine, and it feels like nothing's changing. Am I wasting my time?"*
+
+Today WHOOP has no good answer: the strain is the same because the effort is the same. That's precisely the point,
+and the answer is hiding in the erg data. If the same ~145 bpm now holds 164 W instead of 152 W, that member got
+**7% fitter** without either app telling them. Erg Mode turns "am I stuck?" into "here's the proof you're not".
+
 
 ## Problem
 
@@ -40,8 +62,9 @@ meters) lives in a different app, and WHOOP's data can't answer "am I getting fi
 - **The erg side has no HR.** **0 of 15** sessions carried heart rate, because no strap was paired. WHOOP already has the athlete's
   HR. It just isn't connected to the output.
 
-**What the fused data can show** (*illustrative: synthetic dataset in this repo, ~60 sessions over 24 weeks*): steady-state
-efficiency up **+12.6%** (142 → 166 W at 141 → 146 bpm). Two sessions WHOOP scored **6.3 vs 6.6** strain contained **77 vs 226 kJ**,
+**What the fused data can show** (*illustrative: synthetic dataset in this repo, ~60 sessions over 24 weeks*): at the
+**same heart rate, +10 W (+6.6%)** in recent steady pieces vs. the first half of the block (34 sessions, average HR in each
+band within 0.5 bpm). Steady-state efficiency up **+12.6%** (142 → 166 W at 141 → 146 bpm). Two sessions WHOOP scored **6.3 vs 6.6** strain contained **77 vs 226 kJ**,
 2.9x the work. Durability under 5% drift on 18/18 measurable steady pieces.
 
 ## Proposed solution
@@ -55,6 +78,8 @@ efficiency up **+12.6%** (142 → 166 W at 141 → 146 bpm). Two sessions WHOOP 
 - **Multi-piece handling**: when several erg pieces fall in one WHOOP activity, show them as a stack. WHOOP HR-based metrics
   are only credited to a piece that's ≥ 80% of the erg time, so blended averages aren't shown as if they were exact.
 - **Insight cards** (Strain tab, post-workout):
+  - *Same effort, more output* (hero): "At 145 bpm you're now holding 164 W. In August, that effort got you 152 W (+7%)."
+    Shown only once there are 2+ steady pieces at a similar HR in both an earlier and a recent window.
   - *Efficiency*: "You produced 4% more power per heartbeat than your 6-session average for steady pieces."
   - *Strain vs. output*: the member's own strain-vs-kJ curve, with today's session highlighted.
   - *Durability*: first-half vs. second-half watts/HR on steady pieces ≥ 20 min. Only shown with per-stroke HR, and the card
@@ -89,8 +114,9 @@ Sizing: % of active members with ≥ 2 Rowing activities in the last 30 days. Th
 
 ## A/B test design
 
-- **Hypothesis:** showing erg members *what their training produced* (efficiency, strain per work) increases 8-week
-  retention, because progress becomes visible even in weeks when strain and recovery look flat.
+- **Hypothesis:** showing erg members *what their training produced* (above all, more power at the same effort)
+  increases 8-week retention, because progress becomes visible in exactly the weeks when strain and recovery look flat
+  and members are most likely to think they've plateaued.
 - **Unit & eligibility:** member-level randomization, 50/50, among members with ≥ 2 Rowing activities in the prior 30 days.
 - **Treatment:** Concept2 connect prompt + Erg Mode cards. **Control:** current experience (no prompt).
 - **Analysis:** **intent-to-treat** on assignment, not on "connected", because connecting is self-selected (keen members

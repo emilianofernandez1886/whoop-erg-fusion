@@ -55,3 +55,31 @@ def test_whoop_hr_only_attributed_to_the_main_piece_and_lift_flag(con):
     ).fetchall()
     # 30 of 35 erg minutes (86%) are the main set -> it gets WHOOP's HR; the warm-up doesn't.
     assert rows == [(1, False, True), (2, True, True)]
+
+
+def test_same_effort_compares_watts_within_hr_band_and_drops_thin_bands():
+    # Stand-in for v_erg_metrics with just the columns query 08 reads.
+    c = duckdb.connect()
+    c.execute("""
+        CREATE TABLE v_erg_metrics AS SELECT * FROM (VALUES
+          -- 140-144 bpm band: 2 earlier at 150 W, 2 recent at 160 W -> +10 W
+          (DATE '2026-06-01', 'steady',    141.0, 150.0, 1.06),
+          (DATE '2026-06-10', 'steady',    143.0, 150.0, 1.05),
+          (DATE '2026-07-20', 'steady',    142.0, 160.0, 1.13),
+          (DATE '2026-07-31', 'steady',    144.0, 160.0, 1.11),
+          -- 150-154 band: only 1 earlier session -> not shown
+          (DATE '2026-06-05', 'steady',    151.0, 170.0, 1.13),
+          (DATE '2026-07-25', 'steady',    152.0, 180.0, 1.18),
+          (DATE '2026-07-26', 'steady',    153.0, 181.0, 1.18),
+          -- intervals and sessions without WHOOP HR (ef NULL) are ignored
+          (DATE '2026-07-22', 'intervals', 142.0, 250.0, 1.76),
+          (DATE '2026-07-23', 'steady',    NULL,  200.0, NULL)
+        ) t(session_date_local, session_type, whoop_avg_hr, avg_watts, ef)
+    """)
+    df = c.execute((SQL / "analysis" / "08_same_effort_more_output.sql").read_text()).df()
+    assert df["hr_band_lo"].tolist() == [140]
+    r = df.iloc[0]
+    assert (r.n_earlier, r.n_recent) == (2, 2)
+    assert r.watts_change == pytest.approx(10.0)
+    assert r["pct_change"] == pytest.approx(6.7)
+    assert bool(r.thin)  # fewer than 3 sessions in a half is flagged

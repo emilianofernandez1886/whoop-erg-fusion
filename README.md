@@ -1,21 +1,26 @@
 # WHOOP × Concept2 Erg Fusion
 
-**WHOOP knows what my training cost. My rowing machine knows what it produced. Neither knows both.**
+**Feel like you've plateaued? Your strain might say so. Your erg might say otherwise.**
 
-I'm a collegiate rower. WHOOP measures my heart rate, strain and recovery, but it has no idea how much mechanical
-work I did on the erg. Concept2 measures every stroke (watts, pace, rate) but knows nothing about my physiology.
-This project joins the two, computes metrics neither can show on its own, and ends with a
-[product spec](docs/feature_spec.md) for the feature WHOOP could build from it.
+I'm a lightweight rower at UCF. Every rower hits weeks where strain looks the same and recovery looks the same, and it
+feels like a plateau. But WHOOP only measures what training **cost** (heart rate, strain,
+recovery), not what it **produced**. The erg measures output (watts, pace, every stroke) but knows nothing about my body.
+
+This project joins the two to tell the deeper story: **is the same effort quietly producing more power?** You could
+work that out by hand from two apps. Nobody does, so the progress stays invisible. This pipeline does it automatically,
+shows it in one picture, and ends with a [product spec](docs/feature_spec.md) for **Erg Mode**, the WHOOP feature
+that would put it in front of every rower who thinks they're stuck.
 
 **→ [Demo report](reports/erg_fusion_report.html)**: a single self-contained HTML file built from synthetic data (see
 [Privacy](#privacy)). Download it and open it in a browser, or view it via GitHub Pages once Pages is enabled for the repo.
 
-![Report overview: KPIs and what WHOOP can't see](docs/img/overview.png)
+![Report overview: headline numbers and what WHOOP can't see](docs/img/overview.png)
 
 ## What it shows
 
 | Metric | Question | Needs |
 |---|---|---|
+| **Same effort, more output** (the headline) | At the same heart rate, am I producing more watts than earlier in the block? | Concept2 + WHOOP |
 | **Efficiency Factor** (watts ÷ WHOOP HR) | Am I producing more power per heartbeat? | Concept2 + WHOOP |
 | **Strain per kJ** | How much strain does real work cost me? (shown as a curve: strain is nonlinear) | Concept2 + WHOOP |
 | **Aerobic decoupling** | Does HR drift up while my output holds steady? (< 5% = durable) | Per-stroke HR |
@@ -23,6 +28,8 @@ This project joins the two, computes metrics neither can show on its own, and en
 | **Session classification** | Steady / intervals / test / other, so efficiency is only compared like with like | Concept2 |
 
 Every formula, why it matters and where it can mislead: **[docs/methodology.md](docs/methodology.md)**.
+
+![Same effort, more output: watts at matched heart rate, earlier vs recent](docs/img/same_effort.png)
 
 ![Efficiency over time, by session type](docs/img/ef_trend.png)
 
@@ -38,7 +45,8 @@ Every formula, why it matters and where it can mislead: **[docs/methodology.md](
 - 2 sessions were **arms-only rehab rows** after an injury: context neither device has, now tagged by hand.
 
 **From the synthetic demo** (the pipeline recovers effects that were deliberately planted in the generated data):
-steady efficiency **+12.6%** (142 → 166 W at a similar heart rate), two sessions with near-identical strain (6.3 vs 6.6)
+at the **same heart rate, recent steady pieces produce +10 W (+6.6%)** compared with the first half of the block
+(average HR within each band moved 0.5 bpm at most), steady efficiency **+12.6%** (142 → 166 W, while average HR rose from 141 to 146 bpm), two sessions with near-identical strain (6.3 vs 6.6)
 containing **2.9x** different work, and decoupling under 5% on every measurable steady piece.
 
 ## How it works
