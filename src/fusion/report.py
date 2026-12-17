@@ -433,7 +433,8 @@ section h2 {{ font-size: 18px; margin: 0 0 4px; }}
 section > p.sub {{ color: {INK2}; margin: 0 0 12px; font-size: 14px; }}
 .card {{ padding: 8px; overflow: hidden; }}
 .grid2 {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }}
-@media (max-width: 760px) {{ .grid2 {{ grid-template-columns: 1fr; }} .tile-value {{ font-size: 26px; }} }}
+@media (max-width: 760px) {{ .grid2 {{ grid-template-columns: 1fr; }} .tile-value {{ font-size: 26px; }}
+    .explain-body {{ padding: 0 12px 6px 14px; }} .explain-body ul {{ padding-left: 18px; }} }}
 .empty {{ color: {INK2}; padding: 40px 16px; text-align: center; font-size: 14px; }}
 .legend-row {{ display: flex; flex-wrap: wrap; gap: 14px; color: {INK2}; font-size: 13px; margin: 0 0 10px; }}
 .chip {{ display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: {INK}; }}
@@ -450,8 +451,133 @@ th {{ position: sticky; top: 0; background: {SURFACE}; color: {INK2}; text-align
 td {{ padding: 8px 10px; border-bottom: 1px solid {GRID}; white-space: nowrap; }}
 td.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
 td.note {{ color: {INK2}; white-space: normal; min-width: 180px; }}
+details.explain {{ margin: 0 0 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: {SURFACE}; }}
+details.explain summary {{ cursor: pointer; list-style: none; padding: 10px 14px; font-size: 13px; font-weight: 600; color: {INK};
+    display: flex; align-items: center; gap: 8px; }}
+details.explain summary::-webkit-details-marker {{ display: none; }}
+details.explain summary::before {{ content: "›"; display: inline-block; font-size: 18px; line-height: 1; color: #338ced;
+    transition: transform .15s; }}
+details.explain[open] summary::before {{ transform: rotate(90deg); }}
+details.explain summary:focus-visible {{ outline: 2px solid #338ced; outline-offset: 2px; border-radius: 12px; }}
+.explain-body {{ padding: 0 18px 8px 34px; color: {INK2}; font-size: 14px; }}
+.explain-body b {{ color: {INK}; }} .explain-body li {{ margin: 6px 0; }} .explain-body p {{ margin: 0 0 6px; }}
 footer {{ margin-top: 40px; color: {INK2}; font-size: 12px; border-top: 1px solid {GRID}; padding-top: 16px; }}
 """
+
+
+# ---- "What am I looking at?" dropdowns ----------------------------------------------
+# One plain-English explainer per section: what is plotted, how to read it,
+# what "good" looks like, and what to be careful about.
+EXPLAINERS = {
+    "kpis": """
+<p><b>The headline numbers for the whole period.</b></p>
+<ul>
+<li><b>Sessions analyzed</b>: erg sessions from your Concept2 log, after removing duplicates and junk rows (like the
+monitor left running). "Matched to WHOOP" is how many could be linked to a WHOOP workout by time.</li>
+<li><b>Total meters</b>: meters rowed during work. Paddling between intervals isn't counted.</li>
+<li><b>Steady efficiency</b>: power per heartbeat on steady pieces (watts ÷ heart rate). The big number is the average of
+your latest 3 steady sessions; the small line compares it with your first 3. <b>Higher is better</b>: more power for the
+same heart rate means your aerobic fitness is improving.</li>
+<li><b>Best 500m / Best 2k</b>: your fastest flat-out test at that distance, with its pace per 500m and the date.
+"No test logged yet" just means there isn't one in the data.</li>
+</ul>""",
+
+    "cant_see": """
+<p><b>Findings that need both devices.</b> Each one is written automatically from the data, and appears only when there's
+enough data to say it.</p>
+<ul>
+<li>WHOOP only knows what your body went through (heart rate, strain). Concept2 only knows what you produced (watts,
+meters). Each point here combines the two.</li>
+<li>Every finding says how many sessions it's based on. A finding from 3 sessions is a hint, not a conclusion.</li>
+</ul>""",
+
+    "ef": """
+<p><b>What's plotted:</b> each dot is one session. Up the side is <b>watts per heartbeat</b> (Concept2 average watts ÷ WHOOP
+average heart rate); along the bottom is the date. For example, 150 W at 140 bpm = 1.07.</p>
+<ul>
+<li><b>One panel per session type</b>, because they can't be compared: a steady piece at 145 bpm and intervals at 165 bpm
+give very different numbers.</li>
+<li><b>The line</b> is the average of the last 6 sessions of that type. It only appears once there are 6, so it isn't
+drawn through noise.</li>
+<li><b>How to read it:</b> a line going <b>up</b> means you're producing more power for the same heart rate. That's
+aerobic fitness improving. Flat means holding steady.</li>
+<li><b>Careful:</b> single dots jump around with sleep, heat, caffeine, stress or a bad HR reading. Trust the line more
+than any one dot. Hover over a dot to see that session's watts and heart rate.</li>
+</ul>""",
+
+    "strain": """
+<p><b>What's plotted:</b> each dot is one session. Along the bottom is the <b>actual work you did</b> in kilojoules, measured
+by the erg (watts × time). Up the side is the <b>WHOOP strain</b> it gave you. Colour = session type.</p>
+<ul>
+<li><b>How to read it:</b> dots further <b>right</b> at the same height did more work for the same strain.</li>
+<li><b>Why it curves:</b> WHOOP strain gets harder to climb the higher it goes (going from 18 to 19 takes far more than
+going from 4 to 5), so doubling your work doesn't double your strain. That's why the cloud flattens out at the top.</li>
+<li><b>Intervals sit higher</b> than steady pieces for the same work, because hard efforts push heart rate up, and strain is
+built from heart rate.</li>
+<li><b>What WHOOP can't tell you:</b> two sessions with the same strain can contain very different amounts of work. As you
+get fitter, sessions of the same type should drift right or down: same work, less strain.</li>
+</ul>""",
+
+    "recovery": """
+<p><b>Does that morning's WHOOP recovery change how well you row?</b> Steady pieces only, so the effort level is comparable.</p>
+<ul>
+<li><b>Left chart:</b> each shape is one steady session. Along the bottom is average heart rate; up the side is pace,
+with <b>faster at the top</b>. Shape and colour show the recovery band that morning: ● green (67%+), ◆ yellow (34–66%),
+▼ red (33% or less).</li>
+<li><b>How to read the left chart:</b> a shape higher up at the same heart rate rowed faster for the same effort. If green
+shapes sit above yellow and red, you row better on recovered days.</li>
+<li><b>Right chart:</b> the same sessions' efficiency (watts per heartbeat), grouped by band. The white bar is the band's
+average; "n" is how many sessions are in it, and bands with fewer than 5 are marked "too few".</li>
+<li><b>Careful:</b> there's no statistical test here on purpose. Low-recovery days tend to cluster in hard training
+weeks, so a gap between bands could be coincidence. Treat it as a pattern to watch, not proof.</li>
+</ul>""",
+
+    "decoupling": """
+<p><b>Does your heart rate creep up during a long steady piece even though your power stays the same?</b> That creep is
+called cardiac drift. Less of it means a stronger aerobic base.</p>
+<ul>
+<li><b>Top chart:</b> each dot is one steady piece. Up the side is how much your watts-per-heartbeat dropped from the first
+half to the second half. <b>Below the 5% line = durable</b>; lower is better, and dots trending down over the weeks
+means your endurance is improving.</li>
+<li><b>Bottom chart:</b> pick a session from the dropdown. The blue line is watts per heartbeat, smoothed over about a
+minute, from start to finish. The grey zone is the first 5 minutes, which are left out because heart rate is still rising
+to its working level. The two white bars are the averages for each half. If the second bar is lower, heart rate drifted
+up: usually fatigue, heat or dehydration.</li>
+<li><b>Why only some sessions:</b> this needs a heart-rate reading on every stroke, which only exists when your WHOOP
+broadcasts heart rate to the erg. WHOOP's own export has no heart-rate trace inside a workout. It also needs at least
+20 minutes of steady rowing.</li>
+</ul>""",
+
+    "table": """
+<p><b>Every session, newest first.</b> A dash (–) means the number isn't available or isn't trustworthy for that session.</p>
+<ul>
+<li><b>Type</b>: steady, intervals, test or other (warm-ups, arms-only, odd pieces). Set by rules from the workout's
+structure and stroke rate, and fixable by hand.</li>
+<li><b>Pace /500m, Watts, SPM</b>: from the erg. SPM = strokes per minute.</li>
+<li><b>WHOOP HR, Strain</b>: from the matching WHOOP workout. Blank if the session couldn't be matched, or if that WHOOP
+workout also contained another erg piece (WHOOP's average would be a blend of both).</li>
+<li><b>EF</b>: efficiency factor = watts ÷ WHOOP heart rate. Only compare it within the same type.</li>
+<li><b>kJ</b>: total work done (watts × time ÷ 1000).</li>
+<li><b>Recovery</b>: that morning's WHOOP recovery score and band (● green, ◆ yellow, ▼ red).</li>
+<li><b>Decoupling</b>: heart-rate drift through the piece (steady pieces with per-stroke heart rate only).</li>
+<li><b>Notes</b>: why a column is blank, or a hand-written tag like "arms only".</li>
+</ul>""",
+
+    "limits": """
+<p><b>How much to trust all of the above.</b> This is one person's data, with a modest number of sessions, so the report
+describes patterns rather than proving causes.</p>
+<ul>
+<li>No statistical tests or prediction models are used: with this much data they'd mostly find noise.</li>
+<li>Small groups are flagged ("too few", "early days") instead of hidden, so you can see where the evidence is thin.</li>
+<li>When something can't be measured honestly (no heart rate, no match), the report says so instead of estimating it.</li>
+</ul>""",
+}
+
+
+def explainer(key: str) -> str:
+    """A collapsible 'What am I looking at?' panel (native <details>, so it works without JS and with a keyboard)."""
+    return (f'<details class="explain"><summary>What am I looking at?</summary>'
+            f'<div class="explain-body">{EXPLAINERS[key]}</div></details>')
 
 
 def build_html(data: dict[str, pd.DataFrame]) -> str:
@@ -461,24 +587,25 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
     banner = ('<div class="banner"><b>Synthetic demo data.</b> Generated by <code>synth.py</code> to show the pipeline end '
               'to end. Not a real athlete\'s data.</div>') if IS_SAMPLE else ""
     sections = [
-        ("Efficiency over time", "Watts per heartbeat (Concept2 watts ÷ WHOOP average HR). Only compared within a session "
+        ("ef", "Efficiency over time", "Watts per heartbeat (Concept2 watts ÷ WHOOP average HR). Only compared within a session "
          "type; the line is a 6-session rolling average once a type has 6+ sessions.",
          to_div(fig_ef_trend(f), no_whoop)),
-        ("Strain vs. work done", "WHOOP strain against the actual mechanical work. Strain is a saturating 0–21 scale, so "
+        ("strain", "Strain vs. work done", "WHOOP strain against the actual mechanical work. Strain is a saturating 0–21 scale, so "
          "the cloud flattens as work grows. Read it as a curve, not a single ratio.",
          to_div(fig_strain_vs_kj(f), no_whoop)),
     ]
     recovery = (f'<section><h2>Recovery context</h2><p class="sub">Steady pieces only, so intensity is comparable. Left: pace '
                 f'against heart rate (faster is up). Right: every session\'s efficiency by that morning\'s recovery, with the '
-                f'band mean. Descriptive only, no p-values.</p><div class="grid2">'
+                f'band mean. Descriptive only, no p-values.</p>{explainer("recovery")}<div class="grid2">'
                 f'<div class="card">{to_div(fig_pace_vs_hr(f), no_whoop)}</div>'
                 f'<div class="card">{to_div(fig_ef_by_band(f), no_whoop)}</div></div></section>')
     no_dec = "Not measurable yet: decoupling needs per-stroke heart rate (WHOOP broadcasting HR to the erg) on steady pieces of 20+ minutes."
     decoupling = (f'<section><h2>Aerobic decoupling</h2><p class="sub">Does heart rate drift up while output holds steady? '
                   f'Under 5% = durable. Top: every measurable steady piece. Bottom: pick a piece to see the first-half vs. '
-                  f'second-half efficiency.</p><div class="card">{to_div(fig_decoupling_summary(s), no_dec)}</div>'
+                  f'second-half efficiency.</p>{explainer("decoupling")}<div class="card">{to_div(fig_decoupling_summary(s), no_dec)}</div>'
                   f'<div class="card" style="margin-top:12px">{to_div(fig_decoupling_detail(s, st), no_dec)}</div></section>')
-    body = "".join(f'<section><h2>{h}</h2><p class="sub">{p}</p><div class="card">{c}</div></section>' for h, p, c in sections)
+    body = "".join(f'<section><h2>{h}</h2><p class="sub">{p}</p>{explainer(k)}<div class="card">{c}</div></section>'
+                   for k, h, p, c in sections)
     callout = "".join(f"<li>{x}</li>" for x in whoop_cant_see(s, f))
     limits = "".join(f"<li>{x}</li>" for x in limitations(s, f))
     return f"""<!DOCTYPE html>
@@ -488,12 +615,12 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
 <header><div class="eyebrow">Erg fusion report · {html.escape(span)}</div>
 <h1>What the erg knows that WHOOP doesn't</h1>
 <p>Concept2 output (watts, pace, work) joined to WHOOP physiology (heart rate, strain, recovery, sleep).</p>{banner}</header>
-<div class="tiles">{kpi_tiles(s, f)}</div>
-<section><h2>What WHOOP can't see</h2><div class="callout"><ul>{callout}</ul></div></section>
+<div class="tiles">{kpi_tiles(s, f)}</div>{explainer("kpis")}
+<section><h2>What WHOOP can't see</h2>{explainer("cant_see")}<div class="callout"><ul>{callout}</ul></div></section>
 {body}{recovery}{decoupling}
 <section><h2>Every session</h2><p class="sub">Newest first. WHOOP columns are blank when the session wasn't matched, or when
-its WHOOP workout also contained another erg piece.</p>{session_table(s, f)}</section>
-<section><h2>Limitations</h2><ul class="limits">{limits}</ul></section>
+its WHOOP workout also contained another erg piece.</p>{explainer("table")}{session_table(s, f)}</section>
+<section><h2>Limitations</h2>{explainer("limits")}<ul class="limits">{limits}</ul></section>
 <footer>Built {date.today():%-d %b %Y} with Python, DuckDB and Plotly. Independent portfolio project; not affiliated with or
 endorsed by WHOOP or Concept2. Method: docs/methodology.md.</footer>
 </main></body></html>"""
