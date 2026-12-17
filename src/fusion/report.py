@@ -461,6 +461,13 @@ details.explain[open] summary::before {{ transform: rotate(90deg); }}
 details.explain summary:focus-visible {{ outline: 2px solid #338ced; outline-offset: 2px; border-radius: 12px; }}
 .explain-body {{ padding: 0 18px 8px 34px; color: {INK2}; font-size: 14px; }}
 .explain-body b {{ color: {INK}; }} .explain-body li {{ margin: 6px 0; }} .explain-body p {{ margin: 0 0 6px; }}
+.closer {{ background: linear-gradient(180deg, #1b2230, {SURFACE}); border: 1px solid #338ced44; border-radius: 16px; padding: 22px 24px; }}
+.closer .lead {{ font-size: 16px; color: {INK}; margin: 0 0 18px; line-height: 1.55; }}
+.closer .cols {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }}
+.closer h3 {{ font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #338ced; margin: 0 0 6px; }}
+.closer .cols p {{ color: {INK2}; font-size: 14px; margin: 0; line-height: 1.55; }}
+.closer .cols b, .closer .sign b {{ color: {INK}; }}
+.closer .sign {{ border-top: 1px solid {GRID}; margin: 18px 0 0; padding-top: 14px; color: {INK2}; font-size: 14.5px; line-height: 1.55; }}
 footer {{ margin-top: 40px; color: {INK2}; font-size: 12px; border-top: 1px solid {GRID}; padding-top: 16px; }}
 """
 
@@ -580,6 +587,31 @@ def explainer(key: str) -> str:
             f'<div class="explain-body">{EXPLAINERS[key]}</div></details>')
 
 
+# ---- Closer ---------------------------------------------------------------------------
+# The "why this project, why me" summary. Static text on purpose: it describes the
+# project, not the numbers, so it reads the same on the demo data and the real data.
+CLOSER = """<section><h2>Why this project, and why me</h2><div class="closer">
+<p class="lead">I row lightweight for UCF and wear a WHOOP every day. After every erg piece I'd look at two apps that each
+told me half the story, and neither could answer the question I actually cared about: <b>am I getting fitter, or just
+getting tired?</b> This project joins the two halves and answers it.</p>
+<div class="cols">
+<div><h3>The gap</h3><p>WHOOP measures the <b>cost</b> of a session: heart rate, strain, recovery. The erg measures the
+<b>output</b>: watts, pace, work. Cost without output can't tell a hard day from a good day. Put them together and you
+get efficiency, durability and how much a session really took out of you, none of which either source shows on its own.</p></div>
+<div><h3>What I built</h3><p>A full pipeline, end to end. It parses messy real exports, matches workouts across time zones and
+daylight saving, then runs the metrics as SQL in DuckDB, checks them with tests and charts them in this report. It ends in a
+product spec for an <b>"Erg Mode"</b> feature, with an A/B test design and sample sizes, because analysis only matters if
+it changes the product.</p></div>
+<div><h3>How I work</h3><p>I'd rather say "not enough data" than show a pretty number I can't defend. No p-values on a
+handful of sessions, every metric states its own limits, and every number traces back to a SQL file and a test. With
+health data, being careful is what earns members' trust.</p></div>
+</div>
+<p class="sign">What I'd bring to WHOOP: <b>I'm the member and the analyst.</b> I know what the last 500 of a 2k feels
+like, and I know how to check whether the data agrees. Give me real member questions and I'll treat the answers with the
+same care.</p>
+</div></section>"""
+
+
 def build_html(data: dict[str, pd.DataFrame]) -> str:
     s, f, st = data["sessions"], data["fused"], data["strokes"]
     no_whoop = f"Not enough data yet: needs erg sessions matched to WHOOP workouts ({len(f)} so far)."
@@ -621,6 +653,7 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
 {body}{recovery}{decoupling}
 <section><h2>Every session</h2><p class="sub">Newest first. WHOOP columns are blank when the session wasn't matched, or when
 its WHOOP workout also contained another erg piece.</p>{explainer("table")}{session_table(s, f)}</section>
+{CLOSER}
 <section><h2>Limitations</h2>{explainer("limits")}<ul class="limits">{limits}</ul></section>
 <footer>Built {date.today():%-d %b %Y} with Python, DuckDB and Plotly. Independent portfolio project; not affiliated with or
 endorsed by WHOOP or Concept2. Method: docs/methodology.md.</footer>
