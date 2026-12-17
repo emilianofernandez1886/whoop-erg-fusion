@@ -468,6 +468,28 @@ details.explain summary:focus-visible {{ outline: 2px solid #338ced; outline-off
 .closer .cols p {{ color: {INK2}; font-size: 14px; margin: 0; line-height: 1.55; }}
 .closer .cols b, .closer .sign b {{ color: {INK}; }}
 .closer .sign {{ border-top: 1px solid {GRID}; margin: 18px 0 0; padding-top: 14px; color: {INK2}; font-size: 14.5px; line-height: 1.55; }}
+html {{ scroll-behavior: smooth; }} section[id] {{ scroll-margin-top: 16px; }}
+.starter {{ margin: 22px 0 0; background: {SURFACE}; border: 1px solid rgba(255,255,255,.08); border-left: 3px solid #338ced;
+    border-radius: 16px; padding: 18px 22px; }}
+.starter .eyebrow {{ color: #338ced; }}
+.starter h2 {{ font-size: 20px; margin: 4px 0 6px; }}
+.starter > p {{ color: {INK2}; margin: 0 0 14px; font-size: 14.5px; }}
+.starter ol {{ margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; counter-reset: step; }}
+.starter li {{ counter-increment: step; background: {PAGE}; border: 1px solid {GRID}; border-radius: 12px; padding: 12px 14px 12px 48px;
+    position: relative; font-size: 14px; color: {INK2}; }}
+.starter li::before {{ content: counter(step); position: absolute; left: 14px; top: 12px; width: 22px; height: 22px; border-radius: 50%;
+    background: #338ced; color: {PAGE}; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }}
+.starter li b {{ color: {INK}; }}
+.starter .path {{ margin: 14px 0 0; font-size: 14px; color: {INK2}; }}
+.starter .path a {{ color: {INK}; text-decoration: none; border-bottom: 1px solid #338ced; white-space: nowrap; }}
+.starter .path a:hover, .starter .path a:focus-visible {{ color: #338ced; }}
+.closer-sec {{ margin-top: 56px; }}
+.closer-sec .eyebrow {{ color: #338ced; }}
+.closer-sec h2 {{ font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 6px 0 16px; font-weight: 800; }}
+.closer-sec h2::after {{ content: ""; display: block; width: 72px; height: 4px; border-radius: 2px; margin-top: 12px;
+    background: linear-gradient(90deg, #338ced, #00a888); }}
+.closer {{ border-color: #338ced88; box-shadow: 0 0 0 1px #338ced22, 0 12px 40px -12px #338ced55; }}
+@media (max-width: 760px) {{ .closer-sec h2 {{ font-size: 27px; }} .starter {{ padding: 16px; }} }}
 footer {{ margin-top: 40px; color: {INK2}; font-size: 12px; border-top: 1px solid {GRID}; padding-top: 16px; }}
 """
 
@@ -587,10 +609,31 @@ def explainer(key: str) -> str:
             f'<div class="explain-body">{EXPLAINERS[key]}</div></details>')
 
 
+# ---- Starter ---------------------------------------------------------------------------
+# A "start here" card under the header: what the page is, how to use it, and a
+# short path through it for someone with two minutes.
+STARTER = """<section class="starter" aria-labelledby="start-here"><div class="eyebrow">Start here</div>
+<h2 id="start-here">New to this report? Here's how to read it</h2>
+<p>WHOOP tells you how hard a session was on your body. The erg tells you how much work you did. This page puts the two
+side by side, one session at a time, to show things neither app can show on its own.</p>
+<ol>
+<li><b>Start with the tiles.</b> The row of numbers just below is the headline: how many sessions, total meters,
+efficiency and best times.</li>
+<li><b>Open the dropdowns.</b> Every section has a <b>"What am I looking at?"</b> button. Click it for a plain-English
+explanation of the chart and what good looks like.</li>
+<li><b>Hover the charts.</b> Point at any dot or line to see the exact numbers. Click a name in a chart's legend to hide
+or show it.</li>
+</ol>
+<p class="path">Only got two minutes? Read <a href="#cant-see">What WHOOP can't see</a> → <a href="#ef">Efficiency over
+time</a> → <a href="#why-me">Why this project, and why me</a>.</p>
+</section>"""
+
+
 # ---- Closer ---------------------------------------------------------------------------
 # The "why this project, why me" summary. Static text on purpose: it describes the
 # project, not the numbers, so it reads the same on the demo data and the real data.
-CLOSER = """<section><h2>Why this project, and why me</h2><div class="closer">
+CLOSER = """<section id="why-me" class="closer-sec"><div class="eyebrow">The closer</div>
+<h2>Why this project, and why me</h2><div class="closer">
 <p class="lead">I row lightweight for UCF and wear a WHOOP every day. After every erg piece I'd look at two apps that each
 told me half the story, and neither could answer the question I actually cared about: <b>am I getting fitter, or just
 getting tired?</b> This project joins the two halves and answers it.</p>
@@ -637,7 +680,7 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
                   f'Under 5% = durable. Top: every measurable steady piece. Bottom: pick a piece to see the first-half vs. '
                   f'second-half efficiency.</p>{explainer("decoupling")}<div class="card">{to_div(fig_decoupling_summary(s), no_dec)}</div>'
                   f'<div class="card" style="margin-top:12px">{to_div(fig_decoupling_detail(s, st), no_dec)}</div></section>')
-    body = "".join(f'<section><h2>{h}</h2><p class="sub">{p}</p>{explainer(k)}<div class="card">{c}</div></section>'
+    body = "".join(f'<section id="{k}"><h2>{h}</h2><p class="sub">{p}</p>{explainer(k)}<div class="card">{c}</div></section>'
                    for k, h, p, c in sections)
     callout = "".join(f"<li>{x}</li>" for x in whoop_cant_see(s, f))
     limits = "".join(f"<li>{x}</li>" for x in limitations(s, f))
@@ -648,8 +691,9 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
 <header><div class="eyebrow">Erg fusion report · {html.escape(span)}</div>
 <h1>What the erg knows that WHOOP doesn't</h1>
 <p>Concept2 output (watts, pace, work) joined to WHOOP physiology (heart rate, strain, recovery, sleep).</p>{banner}</header>
+{STARTER}
 <div class="tiles">{kpi_tiles(s, f)}</div>{explainer("kpis")}
-<section><h2>What WHOOP can't see</h2>{explainer("cant_see")}<div class="callout"><ul>{callout}</ul></div></section>
+<section id="cant-see"><h2>What WHOOP can't see</h2>{explainer("cant_see")}<div class="callout"><ul>{callout}</ul></div></section>
 {body}{recovery}{decoupling}
 <section><h2>Every session</h2><p class="sub">Newest first. WHOOP columns are blank when the session wasn't matched, or when
 its WHOOP workout also contained another erg piece.</p>{explainer("table")}{session_table(s, f)}</section>
