@@ -136,6 +136,11 @@ def match_sessions(erg: pd.DataFrame, whoop: pd.DataFrame, tolerance_min: float 
         rows.append(row)
 
     out = pd.DataFrame(rows)
+    # Score columns only appear once some session has a candidate; make sure they
+    # always exist (e.g. a Concept2-only run before any WHOOP data is added).
+    for col in ["whoop_workout_id", "score", "overlap_pct", "start_gap_min", "duration_ratio", "whoop_is_rowing"]:
+        if col not in out:
+            out[col] = None
     # How many erg pieces landed in the same WHOOP workout (warm-up + main set, etc.)
     out["n_erg_in_workout"] = out.groupby("whoop_workout_id")["concept2_id"].transform("size")
     shared = out["n_erg_in_workout"] > 1
@@ -172,7 +177,18 @@ def build_match_report(matches: pd.DataFrame, erg: pd.DataFrame, whoop: pd.DataF
 def main() -> None:
     erg = pd.read_parquet(PROCESSED / "erg_sessions.parquet")
     erg = erg[erg["keep"]]  # drop duplicates/junk flagged at ingest
-    whoop = pd.read_parquet(PROCESSED / "whoop_workouts.parquet")
+    whoop_path = PROCESSED / "whoop_workouts.parquet"
+    if whoop_path.exists():
+        whoop = pd.read_parquet(whoop_path)
+    else:
+        # Concept2-only run (WHOOP export not added yet): nothing to match against,
+        # so every erg session is recorded as unmatched instead of crashing.
+        print("no WHOOP workouts yet: every erg session will be marked unmatched")
+        whoop = pd.DataFrame({
+            "whoop_workout_id": pd.Series(dtype=str), "start_local": pd.Series(dtype="datetime64[ns]"),
+            "start_utc": pd.Series(dtype="datetime64[ns, UTC]"), "end_utc": pd.Series(dtype="datetime64[ns, UTC]"),
+            "is_rowing": pd.Series(dtype=bool), "activity": pd.Series(dtype=str), "duration_min": pd.Series(dtype=float),
+            "avg_hr": pd.Series(dtype=float), "strain": pd.Series(dtype=float)})
 
     matches = match_sessions(erg, whoop, overrides=load_overrides())
     report = build_match_report(matches, erg, whoop)

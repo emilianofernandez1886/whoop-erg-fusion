@@ -96,3 +96,12 @@ def test_score_is_one_for_identical_windows():
     s = score_candidate(T("2026-12-09 14:00"), T("2026-12-09 14:30"),
                         T("2026-12-09 14:00"), T("2026-12-09 14:30"), True)
     assert s["score"] == 1.0
+
+
+def test_no_whoop_data_yet_marks_everything_unmatched():
+    # Concept2-only run: an empty WHOOP table must not crash, and every score
+    # column still exists so the database load works.
+    empty = whoop(("W", "2026-12-01 00:00", "2026-12-01 00:10", True)).iloc[0:0]
+    m = match_sessions(erg((1, "2026-12-09 14:48", "2026-12-09 15:16")), empty)
+    assert not m.loc[0, "matched"]
+    assert {"score", "overlap_pct", "start_gap_min", "duration_ratio"} <= set(m.columns)

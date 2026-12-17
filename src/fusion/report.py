@@ -1,7 +1,11 @@
 """Build the HTML report: one self-contained file (plotly.js inlined, no internet needed).
 
-Sample data -> reports/erg_fusion_report.html   (public demo, committed)
-Real data   -> data/processed/erg_fusion_report.html   (private, git-ignored)
+Sample data -> reports/erg_fusion_report.html   (synthetic demo)
+Real data   -> reports/my_data_report.html      (my own data, published by choice)
+
+Both pages carry the same tab bar, so a reader can flip between the demo and
+the real thing. Raw exports in data/raw are still never committed: only this
+rendered report is published.
 
 Sections: "Start here" guide, KPI row, "What WHOOP can't see", same effort / more output
 (the headline view), EF trend, strain vs work, pace vs HR by recovery, EF by
@@ -29,11 +33,12 @@ from plotly.offline import get_plotlyjs
 from plotly.subplots import make_subplots
 
 from fusion.build_db import DB_PATH
-from fusion.paths import DATA_ROOT, PROCESSED
+from fusion.paths import DATA_ROOT
 
 IS_SAMPLE = DATA_ROOT.name == "sample"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-OUT_PATH = REPO_ROOT / "reports" / "erg_fusion_report.html" if IS_SAMPLE else PROCESSED / "erg_fusion_report.html"
+SAMPLE_FILE, REAL_FILE = "erg_fusion_report.html", "my_data_report.html"
+OUT_PATH = REPO_ROOT / "reports" / (SAMPLE_FILE if IS_SAMPLE else REAL_FILE)
 
 # ---- theme -------------------------------------------------------------------
 PAGE, SURFACE, INK, INK2, GRID, AXIS = "#0b0c0e", "#16191e", "#efefef", "#9c9c9c", "#262a31", "#474747"
@@ -104,7 +109,8 @@ def load(con: duckdb.DuckDBPyConnection) -> dict[str, pd.DataFrame]:
     """).df()
     # The headline comparison lives in SQL (one source of truth); the report just draws it.
     same_effort = con.execute(SAME_EFFORT_SQL.read_text()).df()
-    return {"sessions": sessions, "fused": fused, "strokes": strokes, "same_effort": same_effort}
+    n_whoop = con.execute("SELECT count(*) FROM whoop_workouts").fetchone()[0]
+    return {"sessions": sessions, "fused": fused, "strokes": strokes, "same_effort": same_effort, "n_whoop": n_whoop}
 
 
 def first_vs_latest(values: pd.Series, k: int = 3) -> tuple[float, float] | None:
@@ -578,6 +584,13 @@ html {{ scroll-behavior: smooth; }} section[id] {{ scroll-margin-top: 16px; }}
     background: linear-gradient(90deg, #338ced, #00a888); }}
 .closer {{ border-color: #338ced88; box-shadow: 0 0 0 1px #338ced22, 0 12px 40px -12px #338ced55; }}
 @media (max-width: 760px) {{ .closer-sec h2 {{ font-size: 27px; }} .starter {{ padding: 16px; }} }}
+.views {{ display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 22px; background: {SURFACE};
+    border: 1px solid rgba(255,255,255,.08); border-radius: 999px; }}
+.views a {{ padding: 8px 16px; border-radius: 999px; color: {INK2}; text-decoration: none; font-size: 13.5px; font-weight: 600; }}
+.views a:hover {{ color: {INK}; }}
+.views a[aria-current="page"] {{ background: #338ced; color: {PAGE}; }}
+.views a:focus-visible {{ outline: 2px solid #338ced; outline-offset: 2px; }}
+.banner.real {{ border-color: #338ced55; background: #338ced0f; }}
 footer {{ margin-top: 40px; color: {INK2}; font-size: 12px; border-top: 1px solid {GRID}; padding-top: 16px; }}
 """
 
@@ -766,6 +779,39 @@ same care.</p>
 </div></section>"""
 
 
+def view_tabs() -> str:
+    """Pill switch between the synthetic demo and my real data (two sibling HTML files)."""
+    tab = lambda href, label, here: f'<a href="{href}"' + (' aria-current="page"' if here else "") + f">{label}</a>"
+    return (f'<nav class="views" aria-label="Choose data">{tab(SAMPLE_FILE, "Synthetic demo", IS_SAMPLE)}'
+            f'{tab(REAL_FILE, "My real data", not IS_SAMPLE)}</nav>')
+
+
+def awaiting_page() -> str:
+    """Placeholder for the real-data tab until the WHOOP export is added.
+
+    Without WHOOP nothing gets fused, so a half-empty report would undersell the
+    project. This page just says what it's waiting for; `make all` replaces it
+    with the full report as soon as the export is in data/raw/whoop.
+    """
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WHOOP × Concept2 Erg Fusion</title><style>{CSS}
+.awaiting {{ min-height: 60vh; display: grid; place-content: center; text-align: center; gap: 10px; }}
+.awaiting h1 {{ font-size: 30px; font-weight: 700; color: #5c6066; margin: 0; letter-spacing: -0.01em; }}
+.awaiting p {{ color: #5c6066; margin: 0; font-size: 14.5px; }}
+.awaiting a {{ color: {INK2}; }}
+</style></head>
+<body><main>
+{view_tabs()}
+<section class="awaiting" aria-live="polite">
+<h1>Awaiting WHOOP Data Export</h1>
+<p>My real erg + WHOOP report will appear here once my export comes through.</p>
+<p>In the meantime, the <a href="{SAMPLE_FILE}">synthetic demo</a> runs the exact same pipeline.</p>
+</section>
+<footer>Independent portfolio project; not affiliated with or endorsed by WHOOP or Concept2.</footer>
+</main></body></html>"""
+
+
 def build_html(data: dict[str, pd.DataFrame]) -> str:
     s, f, st, se = data["sessions"], data["fused"], data["strokes"], data["same_effort"]
     no_whoop = f"Not enough data yet: needs erg sessions matched to WHOOP workouts ({len(f)} so far)."
@@ -773,6 +819,13 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
     banner = ('<div class="banner"><b>Demo data.</b> These charts use synthetic sessions modelled on a collegiate '
               'lightweight rower\'s training (generated by <code>synth.py</code>), so my real health data stays private. '
               'The pipeline, SQL and method are the same ones I run on my own UCF erg and WHOOP data.</div>') if IS_SAMPLE else ""
+    if not IS_SAMPLE:
+        n_matched = int(s["matched"].sum()) if len(s) else 0
+        status = (f"{n_matched} of {len(s)} matched to WHOOP." if n_matched else
+                  "No sessions matched to WHOOP yet, so the WHOOP-based charts are waiting on that data.")
+        banner = (f'<div class="banner real"><b>My real data.</b> {len(s)} of my own Concept2 sessions ({html.escape(span)}). '
+                  f'{status} Same pipeline and method as the demo.</div>')
+    tabs = view_tabs()
     sections = [
         ("same_effort", "Same effort, more output", "The plateau test. Steady pieces grouped by heart rate, so each panel is "
          "the same effort. If the recent (blue) average sits above the earlier (grey) one, the same heartbeat now buys more watts.",
@@ -803,6 +856,7 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WHOOP × Concept2 Erg Fusion</title><style>{CSS}</style><script>{get_plotlyjs()}</script></head>
 <body><main>
+{tabs}
 <header><div class="eyebrow">Erg fusion report · {html.escape(span)}</div>
 <h1>What the erg knows that WHOOP doesn't</h1>
 <p>Concept2 output (watts, pace, work) joined to WHOOP physiology (heart rate, strain, recovery, sleep).</p>{banner}</header>
@@ -824,6 +878,10 @@ def main() -> None:
     data = load(con)
     con.close()
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if not IS_SAMPLE and data["n_whoop"] == 0:
+        OUT_PATH.write_text(awaiting_page(), encoding="utf-8")
+        print(f"report: {OUT_PATH} (placeholder: awaiting WHOOP data export)")
+        return
     OUT_PATH.write_text(build_html(data), encoding="utf-8")
     print(f"report: {OUT_PATH} ({OUT_PATH.stat().st_size / 1e6:.1f} MB, "
           f"{len(data['sessions'])} sessions, {len(data['fused'])} matched)")

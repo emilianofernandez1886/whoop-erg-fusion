@@ -27,7 +27,7 @@ metrics:          ## session types, decoupling, + SQL metric views (needs db)
 analysis:         ## run every question in sql/analysis/ and print the answers
 	uv run python -m fusion.run_analysis
 
-report:           ## build the HTML report (sample -> reports/, real data -> data/processed/, private)
+report:           ## build the HTML report (sample -> reports/erg_fusion_report.html, real -> reports/my_data_report.html)
 	uv run python -m fusion.report
 
 sample:           ## regenerate synthetic data and run the pipeline on it

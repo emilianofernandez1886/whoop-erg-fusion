@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WHOOP × Concept2 Erg Fusion</title><style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0c0e; color: #efefef; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+header h1 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 6px; font-weight: 700; }
+header p { color: #9c9c9c; margin: 0; }
+.eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: 11px; color: #9c9c9c; font-weight: 600; }
+.banner { border: 1px solid #fbb31555; background: #fbb3150f; color: #efefef; border-radius: 12px; padding: 10px 14px; margin: 18px 0 0; font-size: 13px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 24px 0 8px; }
+.tile, .card { background: #16191e; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; }
+.tile { padding: 16px 18px; }
+.tile-label { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: #9c9c9c; font-weight: 600; }
+.tile-value { font-size: 32px; font-weight: 700; margin: 6px 0 2px; }
+.tile-sub { color: #9c9c9c; font-size: 12.5px; }
+section { margin-top: 28px; }
+section h2 { font-size: 18px; margin: 0 0 4px; }
+section > p.sub { color: #9c9c9c; margin: 0 0 12px; font-size: 14px; }
+.card { padding: 8px; overflow: hidden; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } .tile-value { font-size: 26px; }
+    .explain-body { padding: 0 12px 6px 14px; } .explain-body ul { padding-left: 18px; } }
+.empty { color: #9c9c9c; padding: 40px 16px; text-align: center; font-size: 14px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 14px; color: #9c9c9c; font-size: 13px; margin: 0 0 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #efefef; }
+.chip::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.band { color: var(--c); white-space: nowrap; }
+.callout { background: linear-gradient(180deg, #1b2230, #16191e); border: 1px solid #338ced44; border-radius: 16px; padding: 6px 22px; }
+.callout li, .limits li { margin: 12px 0; }
+.callout b { color: #efefef; }
+.limits { color: #9c9c9c; } .limits b { color: #efefef; }
+.table-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid rgba(255,255,255,.08); background: #16191e; max-height: 560px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { position: sticky; top: 0; background: #16191e; color: #9c9c9c; text-align: left; font-weight: 600; font-size: 11px;
+      text-transform: uppercase; letter-spacing: .08em; padding: 10px; border-bottom: 1px solid #474747; white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid #262a31; white-space: nowrap; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.note { color: #9c9c9c; white-space: normal; min-width: 180px; }
+details.explain { margin: 0 0 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: #16191e; }
+details.explain summary { cursor: pointer; list-style: none; padding: 10px 14px; font-size: 13px; font-weight: 600; color: #efefef;
+    display: flex; align-items: center; gap: 8px; }
+details.explain summary::-webkit-details-marker { display: none; }
+details.explain summary::before { content: "›"; display: inline-block; font-size: 18px; line-height: 1; color: #338ced;
+    transition: transform .15s; }
+details.explain[open] summary::before { transform: rotate(90deg); }
+details.explain summary:focus-visible { outline: 2px solid #338ced; outline-offset: 2px; border-radius: 12px; }
+.explain-body { padding: 0 18px 8px 34px; color: #9c9c9c; font-size: 14px; }
+.explain-body b { color: #efefef; } .explain-body li { margin: 6px 0; } .explain-body p { margin: 0 0 6px; }
+.closer { background: linear-gradient(180deg, #1b2230, #16191e); border: 1px solid #338ced44; border-radius: 16px; padding: 22px 24px; }
+.closer .lead { font-size: 16px; color: #efefef; margin: 0 0 18px; line-height: 1.55; }
+.closer .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.closer h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #338ced; margin: 0 0 6px; }
+.closer .cols p { color: #9c9c9c; font-size: 14px; margin: 0; line-height: 1.55; }
+.closer .cols b, .closer .sign b { color: #efefef; }
+.closer .sign { border-top: 1px solid #262a31; margin: 18px 0 0; padding-top: 14px; color: #9c9c9c; font-size: 14.5px; line-height: 1.55; }
+html { scroll-behavior: smooth; } section[id] { scroll-margin-top: 16px; }
+.starter { margin: 22px 0 0; background: #16191e; border: 1px solid rgba(255,255,255,.08); border-left: 3px solid #338ced;
+    border-radius: 16px; padding: 18px 22px; }
+.starter .eyebrow { color: #338ced; }
+.starter h2 { font-size: 20px; margin: 4px 0 6px; }
+.starter > p { color: #9c9c9c; margin: 0 0 14px; font-size: 14.5px; }
+.starter ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; counter-reset: step; }
+.starter li { counter-increment: step; background: #0b0c0e; border: 1px solid #262a31; border-radius: 12px; padding: 12px 14px 12px 48px;
+    position: relative; font-size: 14px; color: #9c9c9c; }
+.starter li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 22px; height: 22px; border-radius: 50%;
+    background: #338ced; color: #0b0c0e; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.starter li b, .starter > p b { color: #efefef; }
+.starter .path { margin: 14px 0 0; font-size: 14px; color: #9c9c9c; }
+.starter .path a { color: #efefef; text-decoration: none; border-bottom: 1px solid #338ced; white-space: nowrap; }
+.starter .path a:hover, .starter .path a:focus-visible { color: #338ced; }
+.closer-sec { margin-top: 56px; }
+.closer-sec .eyebrow { color: #338ced; }
+.closer-sec h2 { font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 6px 0 16px; font-weight: 800; }
+.closer-sec h2::after { content: ""; display: block; width: 72px; height: 4px; border-radius: 2px; margin-top: 12px;
+    background: linear-gradient(90deg, #338ced, #00a888); }
+.closer { border-color: #338ced88; box-shadow: 0 0 0 1px #338ced22, 0 12px 40px -12px #338ced55; }
+@media (max-width: 760px) { .closer-sec h2 { font-size: 27px; } .starter { padding: 16px; } }
+.views { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 22px; background: #16191e;
+    border: 1px solid rgba(255,255,255,.08); border-radius: 999px; }
+.views a { padding: 8px 16px; border-radius: 999px; color: #9c9c9c; text-decoration: none; font-size: 13.5px; font-weight: 600; }
+.views a:hover { color: #efefef; }
+.views a[aria-current="page"] { background: #338ced; color: #0b0c0e; }
+.views a:focus-visible { outline: 2px solid #338ced; outline-offset: 2px; }
+.banner.real { border-color: #338ced55; background: #338ced0f; }
+footer { margin-top: 40px; color: #9c9c9c; font-size: 12px; border-top: 1px solid #262a31; padding-top: 16px; }
+
+.awaiting { min-height: 60vh; display: grid; place-content: center; text-align: center; gap: 10px; }
+.awaiting h1 { font-size: 30px; font-weight: 700; color: #5c6066; margin: 0; letter-spacing: -0.01em; }
+.awaiting p { color: #5c6066; margin: 0; font-size: 14.5px; }
+.awaiting a { color: #9c9c9c; }
+</style></head>
+<body><main>
+<nav class="views" aria-label="Choose data"><a href="erg_fusion_report.html">Synthetic demo</a><a href="my_data_report.html" aria-current="page">My real data</a></nav>
+<section class="awaiting" aria-live="polite">
+<h1>Awaiting WHOOP Data Export</h1>
+<p>My real erg + WHOOP report will appear here once my export comes through.</p>
+<p>In the meantime, the <a href="erg_fusion_report.html">synthetic demo</a> runs the exact same pipeline.</p>
+</section>
+<footer>Independent portfolio project; not affiliated with or endorsed by WHOOP or Concept2.</footer>
+</main></body></html>
