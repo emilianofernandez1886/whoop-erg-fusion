@@ -11,8 +11,9 @@ work that out by hand from two apps. Nobody does, so the progress stays invisibl
 shows it in one picture, and ends with a [product spec](docs/feature_spec.md) for **Erg Mode**, the WHOOP feature
 that would put it in front of every rower who thinks they're stuck.
 
-**→ [Demo report](reports/erg_fusion_report.html)**: a single self-contained HTML file built from synthetic data (see
-[Privacy](#privacy)). Download it and open it in a browser, or view it via GitHub Pages once Pages is enabled for the repo.
+**→ [Open the live report](https://emilianofernandez1886.github.io/whoop-erg-fusion/)**: one self-contained page built
+from synthetic data (see [Privacy](#privacy)). The same file is in the repo at
+[reports/erg_fusion_report.html](reports/erg_fusion_report.html) if you'd rather download it.
 
 ![Report overview: headline numbers and what WHOOP can't see](docs/img/overview.png)
 
