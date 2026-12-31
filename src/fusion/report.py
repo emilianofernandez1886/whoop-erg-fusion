@@ -7,10 +7,10 @@ Both pages carry the same tab bar, so a reader can flip between the demo and
 the real thing. Raw exports in data/raw are still never committed: only this
 rendered report is published.
 
-Sections: "Start here" guide, KPI row, "What WHOOP can't see", same effort / more output
+Sections: "Why this project, and why me" (the pitch, right under the title), "Start here" guide, KPI row, "What WHOOP can't see", same effort / more output
 (the headline view), EF trend, strain vs work, pace vs HR by recovery, EF by
-recovery band, decoupling (summary + per-piece detail), session table, the closer,
-limitations. Every chart degrades to a short
+recovery band, decoupling (summary + per-piece detail), session table, the conclusion
+(built from the numbers), limitations. Every chart degrades to a short
 "not enough data yet" note instead of breaking when data is missing.
 
 Design: WHOOP-inspired dark theme (no WHOOP logos, fonts or icons).
@@ -555,13 +555,13 @@ details.explain[open] summary::before {{ transform: rotate(90deg); }}
 details.explain summary:focus-visible {{ outline: 2px solid #338ced; outline-offset: 2px; border-radius: 12px; }}
 .explain-body {{ padding: 0 18px 8px 34px; color: {INK2}; font-size: 14px; }}
 .explain-body b {{ color: {INK}; }} .explain-body li {{ margin: 6px 0; }} .explain-body p {{ margin: 0 0 6px; }}
-.closer {{ background: linear-gradient(180deg, #1b2230, {SURFACE}); border: 1px solid #338ced44; border-radius: 16px; padding: 22px 24px; }}
-.closer .lead {{ font-size: 16px; color: {INK}; margin: 0 0 18px; line-height: 1.55; }}
-.closer .cols {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }}
-.closer h3 {{ font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #338ced; margin: 0 0 6px; }}
-.closer .cols p {{ color: {INK2}; font-size: 14px; margin: 0; line-height: 1.55; }}
-.closer .cols b, .closer .sign b {{ color: {INK}; }}
-.closer .sign {{ border-top: 1px solid {GRID}; margin: 18px 0 0; padding-top: 14px; color: {INK2}; font-size: 14.5px; line-height: 1.55; }}
+.pitch {{ background: linear-gradient(180deg, #1b2230, {SURFACE}); border: 1px solid #338ced44; border-radius: 16px; padding: 22px 24px; }}
+.pitch .lead {{ font-size: 16px; color: {INK}; margin: 0 0 18px; line-height: 1.55; }}
+.pitch .cols {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }}
+.pitch h3 {{ font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #338ced; margin: 0 0 6px; }}
+.pitch .cols p {{ color: {INK2}; font-size: 14px; margin: 0; line-height: 1.55; }}
+.pitch .cols b, .pitch .sign b {{ color: {INK}; }}
+.pitch .sign {{ border-top: 1px solid {GRID}; margin: 18px 0 0; padding-top: 14px; color: {INK2}; font-size: 14.5px; line-height: 1.55; }}
 html {{ scroll-behavior: smooth; }} section[id] {{ scroll-margin-top: 16px; }}
 .starter {{ margin: 22px 0 0; background: {SURFACE}; border: 1px solid rgba(255,255,255,.08); border-left: 3px solid #338ced;
     border-radius: 16px; padding: 18px 22px; }}
@@ -577,13 +577,13 @@ html {{ scroll-behavior: smooth; }} section[id] {{ scroll-margin-top: 16px; }}
 .starter .path {{ margin: 14px 0 0; font-size: 14px; color: {INK2}; }}
 .starter .path a {{ color: {INK}; text-decoration: none; border-bottom: 1px solid #338ced; white-space: nowrap; }}
 .starter .path a:hover, .starter .path a:focus-visible {{ color: #338ced; }}
-.closer-sec {{ margin-top: 56px; }}
-.closer-sec .eyebrow {{ color: #338ced; }}
-.closer-sec h2 {{ font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 6px 0 16px; font-weight: 800; }}
-.closer-sec h2::after {{ content: ""; display: block; width: 72px; height: 4px; border-radius: 2px; margin-top: 12px;
+.pitch-sec {{ margin-top: 30px; }}
+.pitch-sec .eyebrow {{ color: #338ced; }}
+.pitch-sec h2 {{ font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; margin: 6px 0 16px; font-weight: 800; }}
+.pitch-sec h2::after {{ content: ""; display: block; width: 72px; height: 4px; border-radius: 2px; margin-top: 12px;
     background: linear-gradient(90deg, #338ced, #00a888); }}
-.closer {{ border-color: #338ced88; box-shadow: 0 0 0 1px #338ced22, 0 12px 40px -12px #338ced55; }}
-@media (max-width: 760px) {{ .closer-sec h2 {{ font-size: 27px; }} .starter {{ padding: 16px; }} }}
+.pitch {{ border-color: #338ced88; box-shadow: 0 0 0 1px #338ced22, 0 12px 40px -12px #338ced55; }}
+@media (max-width: 760px) {{ .pitch-sec h2 {{ font-size: 27px; }} .starter {{ padding: 16px; }} }}
 .views {{ display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 22px; background: {SURFACE};
     border: 1px solid rgba(255,255,255,.08); border-radius: 999px; }}
 .views a {{ padding: 8px 16px; border-radius: 999px; color: {INK2}; text-decoration: none; font-size: 13.5px; font-weight: 600; }}
@@ -591,6 +591,17 @@ html {{ scroll-behavior: smooth; }} section[id] {{ scroll-margin-top: 16px; }}
 .views a[aria-current="page"] {{ background: #338ced; color: {PAGE}; }}
 .views a:focus-visible {{ outline: 2px solid #338ced; outline-offset: 2px; }}
 .banner.real {{ border-color: #338ced55; background: #338ced0f; }}
+.conclusion-sec {{ margin-top: 48px; }}
+.conclusion-sec .eyebrow {{ color: #00a888; }}
+.conclusion-sec h2 {{ font-size: 26px; margin: 4px 0 12px; font-weight: 800; letter-spacing: -0.01em; }}
+.conclusion {{ background: {SURFACE}; border: 1px solid rgba(255,255,255,.08); border-left: 3px solid #00a888;
+    border-radius: 16px; padding: 20px 24px; }}
+.conclusion .lead {{ font-size: 17px; color: {INK}; margin: 0 0 16px; line-height: 1.5; }}
+.conclusion ol {{ margin: 0; padding-left: 20px; color: {INK2}; font-size: 14.5px; }}
+.conclusion li {{ margin: 0 0 10px; line-height: 1.55; }} .conclusion li::marker {{ color: #00a888; font-weight: 700; }}
+.conclusion b {{ color: {INK}; }}
+.conclusion .next {{ border-top: 1px solid {GRID}; margin: 14px 0 0; padding-top: 12px; color: {INK2}; font-size: 14px; }}
+.conclusion a {{ color: {INK}; border-bottom: 1px solid #00a888; text-decoration: none; }}
 footer {{ margin-top: 40px; color: {INK2}; font-size: 12px; border-top: 1px solid {GRID}; padding-top: 16px; }}
 """
 
@@ -748,15 +759,16 @@ explanation of the chart and what good looks like.</li>
 or show it.</li>
 </ol>
 <p class="path">Only got two minutes? Read <a href="#cant-see">What WHOOP can't see</a> → <a href="#same_effort">Same effort, more
-output</a> → <a href="#why-me">Why this project, and why me</a>.</p>
+output</a> → <a href="#conclusion">Conclusion</a>.</p>
 </section>"""
 
 
-# ---- Closer ---------------------------------------------------------------------------
-# The "why this project, why me" summary. Static text on purpose: it describes the
-# project, not the numbers, so it reads the same on the demo data and the real data.
-CLOSER = """<section id="why-me" class="closer-sec"><div class="eyebrow">The closer</div>
-<h2>Why this project, and why me</h2><div class="closer">
+# ---- The pitch -------------------------------------------------------------------------
+# "Why this project, and why me": the first thing a reader sees, right under the title.
+# Static text on purpose: it describes the project, not the numbers, so it reads the
+# same on the demo data and the real data.
+PITCH = """<section id="why-me" class="pitch-sec"><div class="eyebrow">Why this exists</div>
+<h2>Why this project, and why me</h2><div class="pitch">
 <p class="lead">I row lightweight for UCF and wear a WHOOP every day. Every rower hits weeks where strain and recovery look
 the same day after day, and it feels like a plateau. My idea: <b>show that rower the deeper
 story.</b> If the same effort is quietly producing more power, they're not stuck, they just can't see it yet. This
@@ -776,6 +788,56 @@ health data, being careful is what earns members' trust.</p></div>
 <p class="sign">What I'd bring to WHOOP: <b>I'm the member and the analyst.</b> I know what the last 500 of a 2k feels
 like, and I know how to check whether the data agrees. Give me real member questions and I'll treat the answers with the
 same care.</p>
+</div></section>"""
+
+
+# ---- Conclusion ---------------------------------------------------------------------------
+SPEC_URL = "https://github.com/emilianofernandez1886/whoop-erg-fusion/blob/main/docs/feature_spec.md"
+
+
+def conclusion(sessions: pd.DataFrame, fused: pd.DataFrame, se: pd.DataFrame) -> str:
+    """The bottom line, written from the numbers so it always matches the charts above.
+
+    Each point only appears when the data behind it exists; otherwise the lead says what's missing.
+    """
+    summ = same_effort_summary(se)
+    steady = fused[(fused["session_type"] == "steady") & fused["ef"].notna()].sort_values("start_utc")
+    dec = sessions[sessions["decoupling_pct"].notna()]
+
+    if summ:
+        lead = (f"<b>The same effort is producing more power.</b> At matched heart rate, recent steady pieces hold "
+                f"{summ['watts']:+.0f} W ({summ['pct']:+.1f}%) more than earlier in the block. That's progress strain "
+                f"and recovery alone can't show.")
+    else:
+        lead = ("<b>Not enough matched data for a conclusion yet.</b> The comparison needs steady sessions at similar "
+                "heart rates in both the earlier and recent part of the block. Until then, this page doesn't claim one.")
+
+    points = []
+    if summ:
+        points.append(f"<b>The plateau wasn't real.</b> {summ['n_sessions']} steady sessions across {summ['n_bands']} "
+                      f"heart-rate band{'s' if summ['n_bands'] > 1 else ''}, with effort matched to within "
+                      f"{summ['hr_gap']:.1f} bpm. The gain is fitness, not trying harder.")
+    if len(steady) >= 6:
+        ef0, ef1 = steady["ef"].head(3).mean(), steady["ef"].tail(3).mean()
+        points.append(f"<b>Efficiency agrees.</b> Watts per heartbeat on steady pieces moved {100 * (ef1 / ef0 - 1):+.1f}% "
+                      f"(first 3 vs latest 3 of {len(steady)}). Two different measures, same direction.")
+    if len(dec):
+        durable = int((dec["decoupling_pct"] < DECOUPLING_THRESHOLD).sum())
+        points.append(f"<b>Durability holds.</b> {durable} of {len(dec)} long steady pieces kept heart rate coupled to "
+                      f"output (under 5% drift), so the extra power isn't fading late in the piece.")
+    points.append("<b>Neither app shows this on its own.</b> WHOOP sees the heart rate, the erg sees the watts. The "
+                  "insight only exists once they're joined session by session, which is what Erg Mode would do "
+                  "automatically for every rower.")
+    items = "".join(f"<li>{x}</li>" for x in points)
+    demo = (" These numbers come from the synthetic demo; the <b>My real data</b> tab will show mine once my WHOOP "
+            "export is in.") if IS_SAMPLE else ""
+    return f"""<section id="conclusion" class="conclusion-sec"><div class="eyebrow">Bottom line</div>
+<h2>Conclusion</h2><div class="conclusion">
+<p class="lead">{lead}</p>
+<ol>{items}</ol>
+<p class="next"><b>What's next:</b> run it on my real WHOOP data, then test it properly. The
+<a href="{SPEC_URL}">Erg Mode spec</a> sets out how: an A/B test on 8-week retention, with the sample size it would
+need.{demo}</p>
 </div></section>"""
 
 
@@ -861,13 +923,14 @@ def build_html(data: dict[str, pd.DataFrame]) -> str:
 <header><div class="eyebrow">Erg fusion report · {html.escape(span)}</div>
 <h1>What the erg knows that WHOOP doesn't</h1>
 <p>Concept2 output (watts, pace, work) joined to WHOOP physiology (heart rate, strain, recovery, sleep).</p>{banner}</header>
+{PITCH}
 {STARTER}
 <div class="tiles">{kpi_tiles(s, f, se)}</div>{explainer("kpis")}
 <section id="cant-see"><h2>What WHOOP can't see</h2>{explainer("cant_see")}<div class="callout"><ul>{callout}</ul></div></section>
 {body}{recovery}{decoupling}
 <section><h2>Every session</h2><p class="sub">Newest first. WHOOP columns are blank when the session wasn't matched, or when
 its WHOOP workout also contained another erg piece.</p>{explainer("table")}{session_table(s, f)}</section>
-{CLOSER}
+{conclusion(s, f, se)}
 <section><h2>Limitations</h2>{explainer("limits")}<ul class="limits">{limits}</ul></section>
 <footer>Built {date.today():%-d %b %Y} with Python, DuckDB and Plotly. Independent portfolio project; not affiliated with or
 endorsed by WHOOP or Concept2. Method: docs/methodology.md.</footer>
