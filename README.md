@@ -3,8 +3,8 @@
 **Feel like you've plateaued? Your strain might say so. Your erg might say otherwise.**
 
 I'm a lightweight rower at UCF. Every rower hits weeks where strain looks the same and recovery looks the same, and it
-feels like a plateau. But WHOOP only measures what training **cost** (heart rate, strain,
-recovery), not what it **produced**. The erg measures output (watts, pace, every stroke) but knows nothing about my body.
+feels like a plateau. But WHOOP only measures what training **costs** (heart rate, strain,
+recovery), not what it **produces**. The erg measures output (watts, pace, every stroke) but knows nothing about my body.
 
 This project joins the two to tell the deeper story: **is the same effort quietly producing more power?** You could
 work that out by hand from two apps. Nobody does, so the progress stays invisible. This pipeline does it automatically,
